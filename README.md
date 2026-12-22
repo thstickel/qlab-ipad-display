@@ -327,6 +327,31 @@ Beispiel für die Pause:
 /ready/request "PAUSENENDE" "Bitte Freigabe für Akt 2 bestätigen." "/cue/200/start"
 ```
 
+Mit optionalem Zusatztext und Hintergrundfarbe:
+
+```text
+/ready/request "PAUSENENDE" "Bitte Freigabe für Akt 2 bestätigen." "/cue/200/start" "Umbau beachten" "#ffcc00" "#003366"
+```
+
+Parameter:
+
+```text
+1. Titel
+2. Text
+3. OSC-Rückgabe
+4. Zusatztext          (optional, sonst ausgeblendet)
+5. Farbe Zusatztext    (optional, sonst wie der übrige Text)
+6. Hintergrundfarbe    (optional, sonst grün)
+```
+
+Nicht benötigte Parameter am Ende weglassen, dazwischen mit "" leer lassen. Nur Hintergrundfarbe:
+
+```text
+/ready/request "SHOWSTART" "Bitte Freigabe bestätigen." "/cue/100/start" "" "" "blue"
+```
+
+Titel, Text und Button werden je nach Hintergrund automatisch hell oder dunkel dargestellt. Ungültige Farben werden ignoriert.
+
 ---
 
 ## Ready-Anfrage abbrechen

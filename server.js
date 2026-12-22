@@ -14,6 +14,8 @@ const {
   findMidiInputName,
   isAconnectInputSubscribed,
   createMtcAssembler,
+  parseColor,
+  readableTextColor,
   decodeMtcFromNibbles
 } = require("./lib/core");
 
@@ -133,6 +135,7 @@ let alertStartedAt = null;
 let readyActive = false;
 let readyTitle = config.ready.title || "BÜHNE BEREIT?";
 let readyMessage = config.ready.message || "Bitte bestätigen, wenn alle Positionen bereit sind.";
+let readyExtras = buildReadyExtras();
 let readyRequestedAt = null;
 let readyConfirmedAt = null;
 let readyReturnOscAddress = config.ready.oscAddress || "/cue/READY/start";
@@ -236,14 +239,7 @@ function sendDisplayStateToClient(ws) {
   }
 
   if (readyActive) {
-    ws.send(JSON.stringify({
-      type: "ready",
-      active: true,
-      title: readyTitle,
-      message: readyMessage,
-      requestedAt: readyRequestedAt,
-      returnOscAddress: readyReturnOscAddress
-    }));
+    ws.send(JSON.stringify(getReadyPayload()));
   }
 
   ws.send(JSON.stringify(getStatusPayload()));
@@ -402,24 +398,51 @@ function setAlertActive(active, title = "", message = "") {
 }
 
 
-function setReadyActive(active, title = "", message = "", returnOscAddress = "") {
+function getReadyPayload() {
+  return {
+    type: "ready",
+    active: true,
+    title: readyTitle,
+    message: readyMessage,
+    requestedAt: readyRequestedAt,
+    returnOscAddress: readyReturnOscAddress,
+    ...readyExtras
+  };
+}
+
+// Optionale Angaben einer Ready-Anfrage. null = Standard der Anzeige
+// (kein Zusatztext, grüner Hintergrund, Textfarbe passend zum Hintergrund).
+function buildReadyExtras({ extraText, extraColor, backgroundColor } = {}) {
+  const resolveColor = (label, value) => {
+    const color = parseColor(value);
+    if (!color && String(value ?? "").trim()) {
+      console.warn(`READY ${label} ungültig, Standard wird verwendet:`, value);
+    }
+    return color;
+  };
+
+  const background = resolveColor("Hintergrundfarbe", backgroundColor);
+
+  return {
+    extraText: String(extraText ?? "").trim(),
+    extraColor: resolveColor("Textfarbe", extraColor),
+    backgroundColor: background,
+    textColor: background ? readableTextColor(background) : null
+  };
+}
+
+function setReadyActive(active, title = "", message = "", returnOscAddress = "", extras = {}) {
   readyActive = Boolean(active);
 
   if (readyActive) {
     readyTitle = String(title || config.ready.title || "BÜHNE BEREIT?");
     readyMessage = String(message || config.ready.message || "Bitte bestätigen, wenn alle Positionen bereit sind.");
     readyReturnOscAddress = String(returnOscAddress || config.ready.oscAddress || "/cue/READY/start");
+    readyExtras = buildReadyExtras(extras);
     readyRequestedAt = Date.now();
     readyConfirmedAt = null;
 
-    broadcast({
-      type: "ready",
-      active: true,
-      title: readyTitle,
-      message: readyMessage,
-      requestedAt: readyRequestedAt,
-      returnOscAddress: readyReturnOscAddress
-    });
+    broadcast(getReadyPayload());
 
     console.log("READY angefragt:", readyTitle, "-", readyMessage);
   } else {
@@ -793,7 +816,8 @@ app.get("/api/ready", (req, res) => {
     qlabHost: config.ready.qlabHost,
     qlabPort: config.ready.qlabPort,
     oscAddress: config.ready.oscAddress,
-    returnOscAddress: readyReturnOscAddress
+    returnOscAddress: readyReturnOscAddress,
+    ...readyExtras
   });
 });
 
@@ -802,7 +826,9 @@ app.post("/api/ready/request", (req, res) => {
   const message = req.body.message || config.ready.message || "Bitte bestätigen, wenn alle Positionen bereit sind.";
   const returnOscAddress = req.body.returnOscAddress || req.body.oscAddress || config.ready.oscAddress || "/cue/READY/start";
 
-  setReadyActive(true, title, message, returnOscAddress);
+  const { extraText, extraColor, backgroundColor } = req.body;
+
+  setReadyActive(true, title, message, returnOscAddress, { extraText, extraColor, backgroundColor });
   res.json({ ok: true, active: true });
 });
 
@@ -921,6 +947,7 @@ udpPort.on("message", (m) => {
   // Ready-Abfrage starten:
   // /ready/request
   // /ready/request "BÜHNE BEREIT?" "Bitte bestätigen, wenn alle Positionen bereit sind."
+  // Optional danach: OSC-Rückgabe, Zusatztext, Textfarbe, Hintergrundfarbe
   if (m.address === "/ready/request") {
     const args = Array.isArray(m.args) ? m.args : [];
 
@@ -928,7 +955,11 @@ udpPort.on("message", (m) => {
     const message = oscArgToString(args[1]) || config.ready.message || "Bitte bestätigen, wenn alle Positionen bereit sind.";
     const returnOscAddress = oscArgToString(args[2]) || config.ready.oscAddress || "/cue/READY/start";
 
-    setReadyActive(true, title, message, returnOscAddress);
+    setReadyActive(true, title, message, returnOscAddress, {
+      extraText: oscArgToString(args[3]),
+      extraColor: oscArgToString(args[4]),
+      backgroundColor: oscArgToString(args[5])
+    });
     return;
   }
 

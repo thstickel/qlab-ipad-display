@@ -13,6 +13,8 @@ const alertAckButton = document.getElementById("alertAckButton");
 
 const readyTitleEl = document.getElementById("readyTitle");
 const readyMessageEl = document.getElementById("readyMessage");
+const readyOverlayEl = document.getElementById("readyOverlay");
+const readyExtraEl = document.getElementById("readyExtra");
 const readySinceEl = document.getElementById("readySince");
 const readyConfirmButton = document.getElementById("readyConfirmButton");
 
@@ -184,7 +186,7 @@ function handleWsMessage(event) {
   }
 
   if (data && data.type === "ready") {
-    setReady(Boolean(data.active), data.title, data.message, data.requestedAt);
+    setReady(data);
     return;
   }
 
@@ -270,7 +272,29 @@ function setAlert(active, title, message, startedAt) {
   }
 }
 
-function setReady(active, title, message, requestedAt) {
+function setReadyStyle(data) {
+  if (readyExtraEl) {
+    readyExtraEl.textContent = data.extraText || "";
+    readyExtraEl.style.color = data.extraColor || "";
+  }
+
+  // Ohne Angabe gelten die Standardfarben aus style.css.
+  if (readyOverlayEl) {
+    readyOverlayEl.style.backgroundColor = data.backgroundColor || "";
+    readyOverlayEl.style.color = data.textColor || "";
+  }
+
+  if (readyConfirmButton) {
+    readyConfirmButton.style.color = data.backgroundColor || "";
+    readyConfirmButton.style.backgroundColor = data.textColor || "";
+  }
+}
+
+function setReady(data) {
+  const { active, title, message, requestedAt } = data;
+
+  setReadyStyle(active ? data : {});
+
   if (active) {
     if (readyTitleEl) readyTitleEl.textContent = title || "BÜHNE BEREIT?";
     if (readyMessageEl) readyMessageEl.textContent = message || "";

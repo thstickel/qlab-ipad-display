@@ -213,6 +213,8 @@ body.alert-active #status {
   inset: 0;
   display: none;
   place-items: center;
+  align-items: safe center;
+  overflow-y: auto;
   background: #006b2f;
   color: #fff;
   z-index: 900;
@@ -244,6 +246,19 @@ body.ready-active #readyOverlay {
   line-height: 1.08;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+#readyExtra {
+  margin-top: clamp(14px, 3vh, 40px);
+  font-size: clamp(22px, 4.2vw, 68px);
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+#readyExtra:empty {
+  display: none;
 }
 
 #readySince {

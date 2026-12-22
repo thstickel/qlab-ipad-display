@@ -192,20 +192,17 @@
       return res.json();
     }
 
-    // Eingaben nicht überschreiben, solange jemand einen eigenen Text vorbereitet.
-    let edited = false;
-    document.getElementById("title").addEventListener("input", () => { edited = true; });
-    document.getElementById("message").addEventListener("input", () => { edited = true; });
+    // Vorgabe kommt aus der Config, nicht aus der letzten Anfrage: Eine Anfrage
+    // von dieser Seite löst immer die OSC-Adresse aus der Config aus.
+    async function loadDefaults() {
+      const { ready = {} } = await getJson("/api/config");
+
+      if (ready.title) document.getElementById("title").value = ready.title;
+      if (ready.message) document.getElementById("message").value = ready.message;
+    }
 
     async function loadReady() {
-      const data = await getJson("/api/ready");
-
-      if (!edited) {
-        document.getElementById("title").value = data.title || "BÜHNE BEREIT?";
-        document.getElementById("message").value = data.message || "Bitte bestätigen, wenn alle Positionen bereit sind.";
-      }
-
-      updateCurrentStatus(data);
+      updateCurrentStatus(await getJson("/api/ready"));
     }
 
     function updateCurrentStatus(data) {
@@ -213,7 +210,7 @@
 
       if (data.active) {
         el.classList.add("active");
-        el.textContent = "AKTIV: Ready-Anfrage wartet auf Bestätigung.";
+        el.textContent = "AKTIV: „" + data.title + "“ wartet auf Bestätigung.";
       } else if (data.confirmedAt) {
         el.classList.remove("active");
         el.textContent = "Zuletzt bestätigt.";
@@ -234,7 +231,6 @@
 
       const status = document.getElementById("sendStatus");
       if (result.ok) {
-        edited = false;
         status.textContent = "Ready-Anfrage wurde gesendet.";
         status.classList.add("active");
       } else {
@@ -255,6 +251,7 @@
       await loadReady();
     }
 
+    loadDefaults();
     loadReady();
     setInterval(loadReady, 3000);
   </script>

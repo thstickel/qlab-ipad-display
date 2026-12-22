@@ -6,6 +6,8 @@ const {
   findMidiInputName,
   isAconnectInputSubscribed,
   createMtcAssembler,
+  parseColor,
+  readableTextColor,
   decodeMtcFromNibbles
 } = require("./lib/core");
 
@@ -150,5 +152,28 @@ describe("createMtcAssembler", () => {
     push(2, 1);
     expect(push(7, 0)).toBeNull();
     expect(feed(push, buildNibbles({ seconds: 6 }))[7]).toEqual(buildNibbles({ seconds: 6 }));
+  });
+});
+
+describe("parseColor", () => {
+  test("nimmt Farbnamen und HEX-Werte", () => {
+    expect(parseColor(" Blue ")).toBe("#0000ff");
+    expect(parseColor("#FFCC00")).toBe("#ffcc00");
+    expect(parseColor("#fc0")).toBe("#ffcc00");
+  });
+
+  test("leere und ungültige Werte ergeben null", () => {
+    for (const value of ["", null, undefined, "gelbb", "#12", "ffcc00", "constructor"]) {
+      expect(parseColor(value)).toBeNull();
+    }
+  });
+});
+
+describe("readableTextColor", () => {
+  test("wählt hell auf dunkel und dunkel auf hell", () => {
+    expect(readableTextColor("#003366")).toBe("#ffffff");
+    expect(readableTextColor("#0000ff")).toBe("#ffffff");
+    expect(readableTextColor("#ffff00")).toBe("#000000");
+    expect(readableTextColor("#ffffff")).toBe("#000000");
   });
 });
