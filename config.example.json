@@ -3,13 +3,13 @@
   "oscPort": 53000,
   "midi": {
     "enabled": true,
-    "inputName": "IAC-Treiber Bus 1",
-    "reconnectIntervalMs": 10000
+    "inputName": "",
+    "reconnectIntervalMs": 30000
   },
   "mtc": {
     "visibleOnStartup": false,
     "showFrames": false,
-    "label": "Zeit"
+    "label": "MTC"
   },
   "status": {
     "oscTimeoutMs": 5000,
@@ -30,7 +30,7 @@
     "title": "BÜHNE BEREIT?",
     "message": "Bitte bestätigen, wenn alle Positionen bereit sind.",
     "qlabHost": "127.0.0.1",
-    "qlabPort": 53001,
+    "qlabPort": 53000,
     "oscAddress": "/cue/READY/start"
   }
 }

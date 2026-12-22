@@ -480,6 +480,18 @@ npm install
 
 ---
 
+## Konfiguration
+
+Die Einstellungen liegen in `config.json`. Die Datei gehört zum jeweiligen Gerät und wird nicht in Git verwaltet.
+
+Fehlt sie, legt der Server sie beim Start mit Standardwerten an. Danach über config.html anpassen. Alternativ die Vorlage kopieren:
+
+```bash
+cp config.example.json config.json
+```
+
+---
+
 # Raspberry Pi Installation
 
 ## System aktualisieren
