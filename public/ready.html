@@ -192,11 +192,18 @@
       return res.json();
     }
 
+    // Eingaben nicht überschreiben, solange jemand einen eigenen Text vorbereitet.
+    let edited = false;
+    document.getElementById("title").addEventListener("input", () => { edited = true; });
+    document.getElementById("message").addEventListener("input", () => { edited = true; });
+
     async function loadReady() {
       const data = await getJson("/api/ready");
 
-      document.getElementById("title").value = data.title || "BÜHNE BEREIT?";
-      document.getElementById("message").value = data.message || "Bitte bestätigen, wenn alle Positionen bereit sind.";
+      if (!edited) {
+        document.getElementById("title").value = data.title || "BÜHNE BEREIT?";
+        document.getElementById("message").value = data.message || "Bitte bestätigen, wenn alle Positionen bereit sind.";
+      }
 
       updateCurrentStatus(data);
     }
@@ -227,6 +234,7 @@
 
       const status = document.getElementById("sendStatus");
       if (result.ok) {
+        edited = false;
         status.textContent = "Ready-Anfrage wurde gesendet.";
         status.classList.add("active");
       } else {

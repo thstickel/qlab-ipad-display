@@ -219,6 +219,10 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
+    // Titel nicht überschreiben, solange jemand einen eigenen vorbereitet.
+    let titleEdited = false;
+    document.getElementById("title").addEventListener("input", () => { titleEdited = true; });
+
     async function loadAlert() {
       const data = await getJson("/api/alert");
 
@@ -233,7 +237,9 @@
         presets.appendChild(btn);
       }
 
-      document.getElementById("title").value = data.title || "STAGE ALERT";
+      if (!titleEdited) {
+        document.getElementById("title").value = data.title || "STAGE ALERT";
+      }
       updateCurrentStatus(data);
     }
 
@@ -265,6 +271,7 @@
 
       const status = document.getElementById("sendStatus");
       if (result.ok) {
+        titleEdited = false;
         status.textContent = "Alert wurde gesendet.";
         status.classList.add("active");
       } else {

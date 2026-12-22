@@ -3,6 +3,9 @@ const {
   oscArgToString,
   normalizeMidiName,
   parseAconnectInputs,
+  findMidiInputName,
+  isAconnectInputSubscribed,
+  createMtcAssembler,
   decodeMtcFromNibbles
 } = require("./lib/core");
 
@@ -90,5 +93,62 @@ describe("decodeMtcFromNibbles", () => {
   test("verwirft ungültige Stunden (Edge Case)", () => {
     const badHours = buildNibbles({ hours: 24, minutes: 0, seconds: 0, frames: 0 });
     expect(decodeMtcFromNibbles(badHours, { showFrames: false })).toBeNull();
+  });
+});
+
+describe("findMidiInputName", () => {
+  const wanted = "CH345:CH345 MIDI 1 28:0";
+
+  test("bevorzugt den exakten Namen", () => {
+    expect(findMidiInputName(["CH345:CH345 MIDI 1 24:0", wanted], wanted)).toBe(wanted);
+  });
+
+  test("findet das Gerät trotz geänderter ALSA-Nummer", () => {
+    expect(findMidiInputName(["CH345:CH345 MIDI 1 32:0"], wanted)).toBe("CH345:CH345 MIDI 1 32:0");
+  });
+
+  test("rät nicht bei mehreren Treffern oder fehlendem Gerät", () => {
+    expect(findMidiInputName(["CH345:CH345 MIDI 1 24:0", "CH345:CH345 MIDI 1 32:0"], wanted)).toBeNull();
+    expect(findMidiInputName([], wanted)).toBeNull();
+    expect(findMidiInputName(["IAC-Treiber Bus 2"], "IAC-Treiber Bus 1")).toBeNull();
+  });
+});
+
+describe("isAconnectInputSubscribed", () => {
+  const output = `
+client 14: 'Midi Through' [type=kernel]
+    0 'Midi Through Port-0'
+client 28: 'CH345' [type=kernel,card=3]
+    0 'CH345 MIDI 1    '
+\tConnecting To: 128:0[real:0]
+`;
+
+  test("erkennt gelesene und freie Ports", () => {
+    expect(isAconnectInputSubscribed(output, "CH345:CH345 MIDI 1 28:0")).toBe(true);
+    expect(isAconnectInputSubscribed(output, "Midi Through:Midi Through Port-0 14:0")).toBe(false);
+  });
+
+  test("Zusatzzeilen stören die Geräteliste nicht", () => {
+    expect(parseAconnectInputs(output)).toHaveLength(2);
+  });
+});
+
+describe("createMtcAssembler", () => {
+  const feed = (push, nibbles) => nibbles.map((value, type) => push(type, value));
+
+  test("liefert nur vollständige Zeiten, auch beim Wechsel von 15 auf 16", () => {
+    const push = createMtcAssembler();
+    const results = [15, 16].flatMap((seconds) => feed(push, buildNibbles({ seconds })));
+    const times = results.filter(Boolean).map((n) => decodeMtcFromNibbles(n));
+    expect(times).toEqual(["00:00:15", "00:00:16"]);
+  });
+
+  test("verwirft unvollständige Folgen und fängt sich wieder", () => {
+    const push = createMtcAssembler();
+    expect(feed(push, buildNibbles({ seconds: 5 })).slice(0, 4)).toEqual([null, null, null, null]);
+    push(0, 1);
+    push(2, 1);
+    expect(push(7, 0)).toBeNull();
+    expect(feed(push, buildNibbles({ seconds: 6 }))[7]).toEqual(buildNibbles({ seconds: 6 }));
   });
 });

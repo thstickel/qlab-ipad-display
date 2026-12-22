@@ -11,6 +11,9 @@ const {
   normalizeMidiName,
   formatTime,
   parseAconnectInputs,
+  findMidiInputName,
+  isAconnectInputSubscribed,
+  createMtcAssembler,
   decodeMtcFromNibbles
 } = require("./lib/core");
 
@@ -139,10 +142,12 @@ let lastMtcAt = 0;
 
 let midiInput = null;
 let midiConnected = false;
+let midiOpenedName = "";
+let midiSubscriptionSeen = false;
 let midiReconnectTimer = null;
 let lastMidiMissingLogAt = 0;
 
-const mtcNibbles = new Array(8).fill(0);
+const pushMtcQuarterFrame = createMtcAssembler();
 
 function broadcast(obj) {
   const msg = JSON.stringify(obj);
@@ -485,15 +490,18 @@ function confirmReady() {
   };
 }
 
+function runAconnect(args) {
+  return execFileSync("aconnect", args, {
+    encoding: "utf8",
+    timeout: 2000,
+    env: { ...process.env, LC_ALL: "C" }
+  });
+}
+
 function getMidiInputs() {
   if (process.platform === "linux") {
     try {
-      const output = execFileSync("aconnect", ["-i"], {
-        encoding: "utf8",
-        timeout: 2000
-      });
-
-      return parseAconnectInputs(output);
+      return parseAconnectInputs(runAconnect(["-i"]));
     } catch (err) {
       console.error("ALSA MIDI Inputs konnten nicht gelesen werden:", err.message || err);
       return [];
@@ -529,9 +537,10 @@ function handleMidiMessage(msg) {
     return;
   }
 
-  mtcNibbles[messageType] = dataNibble;
+  const nibbles = pushMtcQuarterFrame(messageType, dataNibble);
+  if (!nibbles) return;
 
-  const decoded = decodeMtcFromNibbles(mtcNibbles, {
+  const decoded = decodeMtcFromNibbles(nibbles, {
     showFrames: Boolean(config.mtc.showFrames)
   });
   if (!decoded) return;
@@ -571,6 +580,31 @@ function closeMidiInput() {
 
   midiInput = null;
   midiConnected = false;
+  midiOpenedName = "";
+  midiSubscriptionSeen = false;
+}
+
+// Prüft, ob der geöffnete MIDI-Input noch da ist. Im Zweifel (Abfrage schlägt
+// fehl) gilt die Verbindung als intakt, damit nie grundlos getrennt wird.
+function isMidiInputLost() {
+  try {
+    if (process.platform !== "linux") {
+      return !easymidi.getInputs().includes(midiOpenedName);
+    }
+
+    const output = runAconnect(["-i", "-l"]);
+    if (!parseAconnectInputs(output).includes(midiOpenedName)) return true;
+
+    // Kurz aus- und wieder eingesteckt: Das Gerät ist da, unser Abo aber weg.
+    if (isAconnectInputSubscribed(output, midiOpenedName)) {
+      midiSubscriptionSeen = true;
+      return false;
+    }
+    return midiSubscriptionSeen;
+  } catch (err) {
+    console.warn("MIDI Verbindung konnte nicht geprüft werden:", err.message || err);
+    return false;
+  }
 }
 
 function setupMidi() {
@@ -598,7 +632,9 @@ function setupMidi() {
     return false;
   }
 
-  if (!inputs.includes(config.midi.inputName)) {
+  const inputName = findMidiInputName(inputs, config.midi.inputName);
+
+  if (!inputName) {
     midiConnected = false;
 
     const now = Date.now();
@@ -612,7 +648,7 @@ function setupMidi() {
   }
 
   try {
-    midiInput = new easymidi.Input(config.midi.inputName);
+    midiInput = new easymidi.Input(inputName);
 
     midiInput.on("mtc", handleMidiMessage);
 
@@ -637,7 +673,8 @@ function setupMidi() {
     });
 
     midiConnected = true;
-    console.log(`MIDI Input geöffnet: ${config.midi.inputName}`);
+    midiOpenedName = inputName;
+    console.log(`MIDI Input geöffnet: ${inputName}`);
     broadcastStatus();
     return true;
   } catch (err) {
@@ -663,7 +700,16 @@ function startMidiReconnectLoop() {
 
   midiReconnectTimer = setInterval(() => {
     if (!config.midi.enabled) return;
-    if (midiConnected && midiInput) return;
+
+    if (midiConnected && midiInput) {
+      // Solange Timecode ankommt, steht die Verbindung.
+      if (mtcRunning || !isMidiInputLost()) return;
+
+      console.warn(`MIDI Input verloren: ${midiOpenedName}`);
+      closeMidiInput();
+      broadcastStatus();
+    }
+
     setupMidi();
   }, intervalMs);
 }
