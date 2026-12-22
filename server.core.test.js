@@ -158,6 +158,8 @@ describe("createMtcAssembler", () => {
 describe("parseColor", () => {
   test("nimmt Farbnamen und HEX-Werte", () => {
     expect(parseColor(" Blue ")).toBe("#0000ff");
+    expect(parseColor("pink")).toBe("#ffc0cb");
+    expect(parseColor("purple")).toBe("#800080");
     expect(parseColor("#FFCC00")).toBe("#ffcc00");
     expect(parseColor("#fc0")).toBe("#ffcc00");
   });

@@ -390,7 +390,7 @@ Weitere Beispiele:
 
 # Farben
 
-Folgende Farbnamen werden unterstützt:
+Alle CSS-Farbnamen werden unterstützt (z.B. auch pink, purple, darkblue, teal). Die gängigsten:
 
 ```text
 white
